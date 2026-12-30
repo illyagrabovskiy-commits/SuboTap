@@ -48,7 +48,8 @@ extern "C" void SuboTap_ToggleMenu(void);
 static UIWindow *gSTWindow = nil;
 
 extern "C" void SuboTap_ShowButton(void) {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
         if (gSTWindow) return;
 
         UIWindow *win = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -61,5 +62,6 @@ extern "C" void SuboTap_ShowButton(void) {
         [win.rootViewController.view addSubview:btn];
 
         gSTWindow = win;
+        NSLog(@"[SuboTap] button shown");
     });
 }
