@@ -6,7 +6,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = SuboTap
-SuboTap_FILES = main.mm menu.mm esp.mm aim.mm
+SuboTap_FILES = main.mm menu.mm esp.mm aim.mm FloatingButton.mm
 SuboTap_CFLAGS = -fobjc-arc -std=c++17 -Wno-unused-function -Wno-unused-variable
 SuboTap_FRAMEWORKS = UIKit Foundation
 
