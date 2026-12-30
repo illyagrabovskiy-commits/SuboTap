@@ -7,17 +7,27 @@ on:
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git make curl lldb xz-utils
+
       - name: Install Theos
         run: |
-          brew install ldid xz
           git clone --recursive https://github.com/theos/theos.git $HOME/theos
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: Install toolchain
+        run: |
+          curl -LO https://github.com/theos/toolchain/releases/download/linux/linux-toolchain.tar.xz
+          mkdir -p $THEOS/toolchain
+          tar -xf linux-toolchain.tar.xz -C $THEOS/toolchain
 
       - name: Install SDK
         run: |
