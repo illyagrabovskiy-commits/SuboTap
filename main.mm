@@ -3,7 +3,11 @@
 
 extern "C" void SuboTap_Init();
 
-attribute((constructor))
-static void SuboTap_Load() {
-SuboTap_Init();
+@interface SuboTapLoader : NSObject
+@end
+
+@implementation SuboTapLoader
++ (void)load {
+    SuboTap_Init();
 }
+@end
