@@ -1,7 +1,4 @@
-#import <UIKit/UIKit.h>
-
-// Простое меню (заглушка под ImGui, потом заменим на ImGui)
-// Новогодняя тема: тёмно-синий, золото, снежинки
+#import <Foundation/Foundation.h>
 
 static bool menuVisible = true;
 static float menuScale = 1.0f;
@@ -10,6 +7,8 @@ static bool espEnabled = true;
 static bool aimbotEnabled = false;
 static bool triggerbotEnabled = false;
 static bool noRecoilEnabled = false;
+
+extern "C" void SuboTap_Init() { }
 
 extern "C" void SuboTap_ToggleMenu() { menuVisible = !menuVisible; }
 extern "C" float SuboTap_GetScale() { return menuScale; }
