@@ -13,35 +13,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install clang
         run: |
           sudo apt-get update
-          sudo apt-get install -y git make curl lldb xz-utils
+          sudo apt-get install -y clang
 
-      - name: Install Theos
+      - name: Build dylib
         run: |
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-
-      - name: Install toolchain
-        run: |
-          curl -LO https://github.com/theos/toolchain/releases/latest/download/linux-toolchain.tar.xz
-          ls -la linux-toolchain.tar.xz
-          mkdir -p $THEOS/toolchain
-          tar -xf linux-toolchain.tar.xz -C $THEOS/toolchain
-
-      - name: Install SDK
-        run: |
-          curl -LO https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz
-          ls -la iPhoneOS16.5.sdk.tar.xz
-          mkdir -p $THEOS/sdks
-          tar -xf iPhoneOS16.5.sdk.tar.xz -C $THEOS/sdks
-
-      - name: Build
-        run: make package
+          clang -dynamiclib -arch arm64 \
+            -framework Foundation \
+            -framework UIKit \
+            -o SuboTap.dylib \
+            main.mm menu.mm esp.mm aim.mm
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: SuboTap-dylib
-          path: .theos/obj/SuboTap.dylib
+          path: SuboTap.dylib
