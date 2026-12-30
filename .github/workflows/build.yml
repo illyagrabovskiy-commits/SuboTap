@@ -25,13 +25,15 @@ jobs:
 
       - name: Install toolchain
         run: |
-          curl -LO https://github.com/theos/toolchain/releases/download/linux/linux-toolchain.tar.xz
+          curl -LO https://github.com/theos/toolchain/releases/latest/download/linux-toolchain.tar.xz
+          ls -la linux-toolchain.tar.xz
           mkdir -p $THEOS/toolchain
           tar -xf linux-toolchain.tar.xz -C $THEOS/toolchain
 
       - name: Install SDK
         run: |
-          curl -LO https://github.com/theos/sdks/releases/download/master/iPhoneOS16.5.sdk.tar.xz
+          curl -LO https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz
+          ls -la iPhoneOS16.5.sdk.tar.xz
           mkdir -p $THEOS/sdks
           tar -xf iPhoneOS16.5.sdk.tar.xz -C $THEOS/sdks
 
