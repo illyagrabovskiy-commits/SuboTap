@@ -4,10 +4,6 @@
 <dict>
     <key>Filter</key>
     <dict>
-        <key>Bundles</key>
-        <array>
-            <string>com.axlebolt.standoff2</string>
-        </array>
     </dict>
 </dict>
 </plist>
