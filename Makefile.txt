@@ -1,0 +1,12 @@
+ARCHS = arm64 arm64e
+TARGET = iphone:clang:latest:15.0
+INSTALL_TARGET_PROCESSES = SpringBoard
+
+include $(THEOS)/makefiles/common.mk
+
+TWEAK_NAME = SuboTap
+SuboTap_FILES = main.mm menu.mm esp.mm aim.mm
+SuboTap_CFLAGS = -fobjc-arc -std=c++17
+SuboTap_FRAMEWORKS = UIKit Foundation
+
+include $(THEOS_MAKE_PATH)/tweak.mk
