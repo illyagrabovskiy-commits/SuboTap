@@ -1,0 +1,8 @@
+Package: com.subotap.tweak
+Name: SuboTap
+Version: 1.2.0
+Architecture: iphoneos-arm64
+Description: SuboTap — iOS cheat
+Maintainer: illyagrabovskiy-commits
+Author: illyagrabovskiy-commits
+Section: Tweaks
