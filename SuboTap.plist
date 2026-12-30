@@ -1,7 +1,7 @@
-{
-    Filter = {
-        Bundles = (
-            "com.axlebolt.standoff2"
-        );
-    };
-}
+<key>Filter</key>
+<dict>
+    <key>Bundles</key>
+    <array>
+        <string>com.axlebolt.standoff2</string>
+    </array>
+</dict>
