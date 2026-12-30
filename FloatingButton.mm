@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-extern void STShowMenu(void); // функция из menu.mm
+extern "C" void SuboTap_ToggleMenu(void);
 
 @interface STFloatingButton : UIButton
 @end
@@ -40,7 +40,26 @@ extern void STShowMenu(void); // функция из menu.mm
 }
 
 - (void)didTap {
-    STShowMenu();
+    SuboTap_ToggleMenu();
 }
 
 @end
+
+static UIWindow *gSTWindow = nil;
+
+extern "C" void SuboTap_ShowButton(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (gSTWindow) return;
+
+        UIWindow *win = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+        win.windowLevel = UIWindowLevelAlert + 100;
+        win.backgroundColor = UIColor.clearColor;
+        win.rootViewController = [UIViewController new];
+        win.hidden = NO;
+
+        STFloatingButton *btn = [[STFloatingButton alloc] init];
+        [win.rootViewController.view addSubview:btn];
+
+        gSTWindow = win;
+    });
+}
