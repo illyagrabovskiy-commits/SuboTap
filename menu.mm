@@ -1,46 +1,24 @@
-#import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
 
-extern "C" void SuboTap_ToggleMenu(void);
+static bool menuVisible = true;
+static float menuScale = 1.0f;
+static float aimFov = 90.0f;
+static bool espEnabled = true;
+static bool aimbotEnabled = false;
+static bool triggerbotEnabled = false;
+static bool noRecoilEnabled = false;
 
-@interface STFloatingButton : UIButton
-@end
-
-@implementation STFloatingButton
-
-- (instancetype)init {
-    self = [super initWithFrame:CGRectMake(30, 200, 55, 32)];
-    if (self) {
-        self.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.55];
-        self.layer.cornerRadius = 8;
-        self.layer.borderWidth = 1;
-        self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.25].CGColor;
-
-        [self setTitle:@"ST" forState:UIControlStateNormal];
-        [self setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-        self.titleLabel.font = [UIFont boldSystemFontOfSize:14];
-
-        UIPanGestureRecognizer *pan =
-        [[UIPanGestureRecognizer alloc] initWithTarget:self
-                                                action:@selector(moveButton:)];
-        [self addGestureRecognizer:pan];
-
-        [self addTarget:self
-                 action:@selector(didTap)
-       forControlEvents:UIControlEventTouchUpInside];
-    }
-    return self;
+extern "C" void SuboTap_Init(void) {
+    // инициализация чита (пока пусто)
 }
 
-- (void)moveButton:(UIPanGestureRecognizer *)gesture {
-    UIView *view = self.superview;
-    CGPoint translation = [gesture translationInView:view];
-    self.center = CGPointMake(self.center.x + translation.x,
-                              self.center.y + translation.y);
-    [gesture setTranslation:CGPointZero inView:view];
+extern "C" void SuboTap_ToggleMenu(void) {
+    menuVisible = !menuVisible;
 }
 
-- (void)didTap {
-    SuboTap_ToggleMenu();
-}
-
-@end
+extern "C" float SuboTap_GetScale(void) { return menuScale; }
+extern "C" float SuboTap_GetFov(void) { return aimFov; }
+extern "C" bool SuboTap_Esp(void) { return espEnabled; }
+extern "C" bool SuboTap_Aim(void) { return aimbotEnabled; }
+extern "C" bool SuboTap_Trigger(void) { return triggerbotEnabled; }
+extern "C" bool SuboTap_NoRecoil(void) { return noRecoilEnabled; }
