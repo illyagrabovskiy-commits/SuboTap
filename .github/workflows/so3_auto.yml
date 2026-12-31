@@ -15,7 +15,19 @@ jobs:
 
       - name: Download Standoff IPA and FridaGadget
         run: |
-          curl -fL "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
+          UA="Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
+          OK=0
+          for U in \
+            "https://pixeldrain.com/api/file/8DMmmZE7?download" \
+            "https://pixeldrain.com/api/file/8DMmmZE7"; do
+            if curl -fL --retry 3 --retry-delay 2 -A "$UA" "$U" -o game.ipa; then
+              OK=1
+              break
+            fi
+          done
+          test "$OK" = "1"
+          test -s game.ipa
+          ls -lh game.ipa
 
           URL=""
           for V in 16.2.2 16.4.4 16.5.6; do
@@ -45,17 +57,14 @@ jobs:
           os.system("unzip -q game.ipa -d work")
           app = glob.glob("work/Payload/*.app")[0]
 
-          # убираем платный litvintap
           for root, dirs, files in os.walk(app):
               for f in files:
                   if "litvintap" in f.lower():
                       os.remove(os.path.join(root, f))
 
-          # кладём gadget
           fw = os.path.join(app, "Frameworks")
           shutil.copy("FridaGadget.dylib", os.path.join(fw, "FridaGadget.dylib"))
 
-          # собираем один so3.js
           parts = []
           for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
               p = os.path.join("so3/scripts", name)
@@ -68,7 +77,6 @@ jobs:
           js += 'setTimeout(function(){ try { if (typeof setConfig === "function") setConfig(__SO3_CONFIG); } catch(e){} }, 1500);\n'
           open("so3.js", "w", encoding="utf-8").write(js)
 
-          # конфиг и скрипт рядом с dylib и в корне app
           for dst in [app, fw]:
               shutil.copy("so3.js", os.path.join(dst, "so3.js"))
               conf = {"interaction": {"type": "script", "path": "so3.js"}}
