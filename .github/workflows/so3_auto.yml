@@ -14,71 +14,69 @@ jobs:
         run: git clone --depth=1 https://github.com/OPLDDDA/so3.git so3
 
       - name: Download Standoff IPA
-        run: |
-          curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
+        run: curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
 
       - name: Prepare clean IPA and so3.js
         run: |
           pip3 install --quiet lief
           python3 - <<'PY'
-import lief, glob, os
-os.makedirs("work", exist_ok=True)
-os.system("unzip -q game.ipa -d work")
-app = glob.glob("work/Payload/*.app")[0]
-# убираем платный litvintap
-for root, dirs, files in os.walk(app):
-    for f in files:
-        if "litvintap" in f.lower():
-            os.remove(os.path.join(root, f))
-binary = os.path.join(app, os.path.basename(app)[:-4])
-def strip(p):
-    try:
-        fat = lief.MachO.parse(p)
-        if fat:
-            for b in fat:
-                for lib in list(b.libraries):
-                    if "litvintap" in lib.name.lower():
-                        b.remove(lib)
-            fat.write(p)
-        else:
-            m = lief.parse(p)
-            if m:
-                for lib in list(m.libraries):
-                    if "litvintap" in lib.name.lower():
-                        m.remove(lib)
-                m.write(p)
-    except Exception as e:
-        print("strip err", p, e)
-strip(binary)
-for f in glob.glob(app + "/Frameworks/*.framework/*"):
-    if os.path.isfile(f):
-        strip(f)
-os.system(f'codesign --force --sign - "{binary}" 2>/dev/null || true')
-os.system("cd work && zip -qr ../clean.ipa Payload")
-# склеиваем скрипты so3
-parts = []
-for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
-    p = os.path.join("so3/scripts", name)
-    if os.path.exists(p):
-        parts.append(open(p, encoding="utf-8").read())
-cfg = open("so3/config.json", encoding="utf-8").read()
-js = "\n;\n".join(parts)
-js += "\n;\nvar __SO3_CONFIG = " + cfg + ";\n"
-js += """
-setTimeout(function(){
-  try { if (typeof setConfig === 'function') setConfig(__SO3_CONFIG); } catch(e) {}
-  try { if (rpc && rpc.exports && typeof rpc.exports.setconfig === 'function') rpc.exports.setconfig(__SO3_CONFIG); } catch(e) {}
-}, 1500);
-"""
-open("so3.js", "w", encoding="utf-8").write(js)
-PY
+          import lief, glob, os
+          os.makedirs("work", exist_ok=True)
+          os.system("unzip -q game.ipa -d work")
+          app = glob.glob("work/Payload/*.app")[0]
+
+          for root, dirs, files in os.walk(app):
+              for f in files:
+                  if "litvintap" in f.lower():
+                      os.remove(os.path.join(root, f))
+
+          binary = os.path.join(app, os.path.basename(app)[:-4])
+
+          def strip(p):
+              try:
+                  fat = lief.MachO.parse(p)
+                  if fat:
+                      for b in fat:
+                          for lib in list(b.libraries):
+                              if "litvintap" in lib.name.lower():
+                                  b.remove(lib)
+                      fat.write(p)
+                  else:
+                      m = lief.parse(p)
+                      if m:
+                          for lib in list(m.libraries):
+                              if "litvintap" in lib.name.lower():
+                                  m.remove(lib)
+                          m.write(p)
+              except Exception as e:
+                  print("strip err", p, e)
+
+          strip(binary)
+          for f in glob.glob(app + "/Frameworks/*.framework/*"):
+              if os.path.isfile(f):
+                  strip(f)
+
+          os.system("cd work && zip -qr ../clean.ipa Payload")
+
+          parts = []
+          for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
+              p = os.path.join("so3/scripts", name)
+              if os.path.exists(p):
+                  parts.append(open(p, encoding="utf-8").read())
+
+          cfg = open("so3/config.json", encoding="utf-8").read()
+          js = "\n;\n".join(parts)
+          js += "\n;\nvar __SO3_CONFIG = " + cfg + ";\n"
+          js += 'setTimeout(function(){ try { if (typeof setConfig === "function") setConfig(__SO3_CONFIG); } catch(e){} }, 1500);\n'
+          open("so3.js", "w", encoding="utf-8").write(js)
+          PY
 
       - name: Inject FridaGadget
         run: |
           cd so3
           bash tools/package-gadget.sh ../clean.ipa 16.2.2
           cd ..
-          OUT=$(find . -maxdepth 2 -name "*.ipa" -not -name "game.ipa" -not -name "clean.ipa" | head -1)
+          OUT=$(find . -maxdepth 3 -name "*.ipa" -not -name "game.ipa" -not -name "clean.ipa" | head -1)
           echo "OUT=$OUT"
           rm -rf final && mkdir final
           unzip -q "$OUT" -d final
