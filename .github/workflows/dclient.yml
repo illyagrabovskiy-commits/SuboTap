@@ -1,0 +1,74 @@
+name: Build dclient Standoff IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download IPA
+        run: |
+          pip3 install --quiet gdown
+          gdown "https://drive.google.com/uc?export=download&id=1RFaPFdYYLPf4Xi8G2TdoxrR85v2Nl5J2" -O game.ipa
+          ls -lh game.ipa
+
+      - name: Patch IPA
+        run: |
+          python3 - <<'PY'
+          import zipfile, os, glob
+
+          # достаём dclient.dylib из zip
+          os.makedirs("dcl", exist_ok=True)
+          with zipfile.ZipFile("dclient-dylib.zip") as z:
+              z.extractall("dcl")
+          cands = glob.glob("dcl/**/*.dylib", recursive=True)
+          print("FOUND:", cands)
+          assert cands, "dclient.dylib not found in zip"
+          dclient = open(cands[0], "rb").read()
+
+          zin = zipfile.ZipFile("game.ipa", "r")
+          zout = zipfile.ZipFile("Standoff-dclient.ipa", "w", zipfile.ZIP_DEFLATED)
+
+          app_prefix = None
+          for n in zin.namelist():
+              if n.endswith(".app/Info.plist") and "Standoff2.app" in n:
+                  app_prefix = n[:-len("Info.plist")]
+                  break
+          print("app_prefix =", app_prefix)
+          assert app_prefix
+
+          lit_path = app_prefix + "Frameworks/litvintap.dylib"
+          replaced = False
+
+          for item in zin.infolist():
+              fn = item.filename
+              data = zin.read(fn)
+
+              if fn == lit_path:
+                  data = dclient
+                  replaced = True
+                  print("replaced litvintap.dylib with dclient")
+
+              zout.writestr(item, data)
+
+          if not replaced:
+              zi = zipfile.ZipInfo(lit_path)
+              zi.compress_type = zipfile.ZIP_DEFLATED
+              zi.external_attr = 0o755 << 16
+              zout.writestr(zi, dclient)
+              print("litvintap not found, added dclient as litvintap.dylib")
+
+          zout.close()
+          zin.close()
+          print("DONE")
+          PY
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Standoff-dclient
+          path: Standoff-dclient.ipa
