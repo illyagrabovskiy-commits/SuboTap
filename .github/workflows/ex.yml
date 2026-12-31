@@ -1,1 +1,60 @@
+name: Build Standoff Ex IPA
 
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git make curl xz-utils python3 python3-pip unzip
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Install toolchain
+        run: |
+          URL=$(curl -s https://api.github.com/repos/MuzahidGithub/theos-ios-toolchain-linux/releases/latest | grep -o 'https://[^"]*linux-x86_64.tar.xz' | head -1)
+          curl -L "$URL" -o toolchain.tar.xz
+          tar -xf toolchain.tar.xz
+          mkdir -p "$HOME/theos/toolchain"
+          DIR=$(find "$PWD" -path "*/linux/iphone/bin/clang" -type f | head -1)
+          LINUX=$(dirname "$(dirname "$(dirname "$DIR")")")
+          rm -rf "$HOME/theos/toolchain/linux"
+          mv "$LINUX" "$HOME/theos/toolchain/linux"
+
+      - name: Install SDK
+        run: |
+          git clone --depth=1 https://github.com/theos/sdks.git "$HOME/sdks-tmp"
+          mkdir -p "$HOME/theos/sdks"
+          cp -R "$HOME"/sdks-tmp/*.sdk "$HOME/theos/sdks/"
+
+      - name: Build Ex
+        run: |
+          git clone --depth=1 https://github.com/ponchuk/Ex.git ex
+          cd ex
+          THEOS="$HOME/theos" make -j$(nproc) || true
+          DYLIB=$(find . -name "*.dylib" -type f | head -1)
+          echo "FOUND: $DYLIB"
+          cp "$DYLIB" "$GITHUB_WORKSPACE/Ex.dylib"
+
+      - name: Download base IPA
+        run: curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o paid.ipa
+
+      - name: Replace dylib
+        run: |
+          unzip -q paid.ipa -d ipa
+          APP=$(find ipa/Payload -maxdepth 1 -name "*.app" -type d | head -1)
+          cp Ex.dylib "$APP/Frameworks/litvintap.dylib"
+          (cd ipa && zip -qr ../StandoffEx.ipa Payload)
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: StandoffEx-ipa
+          path: StandoffEx.ipa
