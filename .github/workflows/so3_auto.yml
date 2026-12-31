@@ -18,7 +18,7 @@ jobs:
 
       - name: Prepare clean IPA and so3.js
         run: |
-          pip3 install --quiet lief
+          pip3 install --quiet --break-system-packages lief
           python3 - <<'PY'
           import lief, glob, os
           os.makedirs("work", exist_ok=True)
