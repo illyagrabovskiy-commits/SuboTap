@@ -16,7 +16,9 @@ jobs:
       - name: Download Standoff IPA and FridaGadget
         run: |
           curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
-          curl -L "https://github.com/frida/frida/releases/download/16.2.2/frida-gadget-16.2.2-ios-arm64.dylib.gz" -o gadget.gz
+          URL=$(curl -s https://api.github.com/repos/frida/frida/releases/tags/16.2.2 | grep browser_download_url | grep -i gadget | grep -i ios | grep -i arm64 | grep -o 'https://[^"]*' | head -1)
+          echo "GADGET=$URL"
+          curl -L "$URL" -o gadget.gz
           gunzip -f gadget.gz
           mv gadget FridaGadget.dylib
 
@@ -30,7 +32,6 @@ jobs:
           os.system("unzip -q game.ipa -d work")
           app = glob.glob("work/Payload/*.app")[0]
 
-          # удаляем платный litvintap
           for root, dirs, files in os.walk(app):
               for f in files:
                   if "litvintap" in f.lower():
@@ -38,7 +39,6 @@ jobs:
 
           shutil.copy("FridaGadget.dylib", os.path.join(app, "Frameworks/FridaGadget.dylib"))
 
-          # собираем so3.js
           parts = []
           for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
               p = os.path.join("so3/scripts", name)
