@@ -17,18 +17,18 @@ jobs:
         run: |
           pip3 install --quiet gdown
           gdown "https://drive.google.com/uc?id=1RFaPFdYYLPf4Xi8G2TdoxrR85v2Nl5J2" -O game.ipa
-          test -s game.ipa
           ls -lh game.ipa
 
           curl -fL "https://github.com/frida/frida/releases/download/16.2.2/frida-gadget-16.2.2-ios-universal.dylib.gz" -o gadget.gz
           gzip -d gadget.gz
           mv gadget FridaGadget.dylib
+          chmod +x FridaGadget.dylib
           ls -lh FridaGadget.dylib
 
       - name: Prepare and replace dylib
         run: |
           python3 - <<'PY'
-          import glob, os, shutil, json
+          import os, glob, shutil, json, plistlib
 
           os.makedirs("work", exist_ok=True)
           os.system("unzip -q game.ipa -d work")
@@ -36,39 +36,53 @@ jobs:
           fw = os.path.join(app, "Frameworks")
           os.makedirs(fw, exist_ok=True)
 
-          # собираем один so3.js
+          info = plistlib.load(open(os.path.join(app, "Info.plist"), "rb"))
+          exe = info.get("CFBundleExecutable", os.path.basename(app)[:-4])
+          main_bin = os.path.join(app, exe)
+          print("EXE:", exe)
+          print("MAIN EXISTS:", os.path.exists(main_bin))
+          if os.path.exists(main_bin):
+              print("MAIN SIZE:", os.path.getsize(main_bin))
+
           parts = []
           for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
               p = os.path.join("so3/scripts", name)
               if os.path.exists(p):
                   parts.append(open(p, encoding="utf-8").read())
+
           cfg = open("so3/config.json", encoding="utf-8").read()
           js = "\n;\n".join(parts)
           js += "\n;\nvar __SO3_CONFIG = " + cfg + ";\n"
           js += 'setTimeout(function(){ try { if (typeof setConfig === "function") setConfig(__SO3_CONFIG); } catch(e){} }, 1500);\n'
           open("so3.js", "w", encoding="utf-8").write(js)
 
-          # подменяем litvintap.dylib на FridaGadget, НЕ трогая бинарник Standoff2
           lit = os.path.join(fw, "litvintap.dylib")
-          if os.path.exists(lit):
-              shutil.copy("FridaGadget.dylib", lit)
-              print("replaced litvintap.dylib")
-          else:
-              shutil.copy("FridaGadget.dylib", os.path.join(fw, "FridaGadget.dylib"))
-              print("litvintap.dylib not found, placed FridaGadget.dylib")
+          target = lit if os.path.exists(lit) else os.path.join(fw, "FridaGadget.dylib")
+          shutil.copy("FridaGadget.dylib", target)
+          os.chmod(target, 0o755)
+          print("TARGET:", target)
 
           conf = {"interaction": {"type": "script", "path": "so3.js"}}
-
-          # конфиг и скрипт кладём и в корень .app, и в Frameworks
           for dst in [app, fw]:
               shutil.copy("so3.js", os.path.join(dst, "so3.js"))
               for cname in ["FridaGadget.config", "frida-gadget.config", "litvintap.config"]:
                   with open(os.path.join(dst, cname), "w") as f:
                       json.dump(conf, f)
 
-          # список файлов для проверки
-          print("APP FILES:", os.listdir(app))
-          print("FW FILES:", os.listdir(fw))
+          for root, dirs, files in os.walk(app):
+              for f in files:
+                  p = os.path.join(root, f)
+                  if f.endswith(".dylib") or f == exe:
+                      os.chmod(p, 0o755)
+                  if ".framework/" in p and os.path.isfile(p) and "." not in f:
+                      os.chmod(p, 0o755)
+
+          if os.path.exists(main_bin):
+              os.chmod(main_bin, 0o755)
+              print("MAIN MODE:", oct(os.stat(main_bin).st_mode & 0o777))
+
+          print("APP ROOT:", os.listdir(app))
+          print("FW:", os.listdir(fw))
 
           os.system("cd work && zip -qr ../Standoff2-so3.ipa Payload")
           PY
