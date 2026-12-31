@@ -1,1 +1,39 @@
+name: Analyze Paid IPA
 
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download IPA
+        run: |
+          curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o paid.ipa
+
+      - name: Unpack
+        run: |
+          unzip -q paid.ipa -d ipa
+          echo "=== TREE ===" > report.txt
+          find ipa/Payload -maxdepth 4 -type f >> report.txt
+          echo "=== DYLIB / FRAMEWORKS ===" >> report.txt
+          find ipa/Payload -type f \( -name "*.dylib" -o -name "*.framework" -o -name "*.deb" \) >> report.txt
+          echo "=== BINARIES ===" >> report.txt
+          find ipa/Payload -type f -perm -111 >> report.txt
+
+      - name: Strings scan
+        run: |
+          echo "=== STRINGS SCAN ===" >> report.txt
+          for f in $(find ipa/Payload -type f \( -name "*.dylib" -o -perm -111 \)); do
+            echo "----- $f" >> report.txt
+            strings -a "$f" | grep -iE "key|license|auth|server|http|bypass|anti|jailbreak|frida|ptrace|sysctl|decrypt|root|token|hwid|device" | head -200 >> report.txt
+          done
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: report.txt
