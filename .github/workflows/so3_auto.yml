@@ -20,80 +20,55 @@ jobs:
           test -s game.ipa
           ls -lh game.ipa
 
-          # Прямая ссылка на FridaGadget 16.2.2 для iOS (universal)
           curl -fL "https://github.com/frida/frida/releases/download/16.2.2/frida-gadget-16.2.2-ios-universal.dylib.gz" -o gadget.gz
           gzip -d gadget.gz
           mv gadget FridaGadget.dylib
           ls -lh FridaGadget.dylib
 
-      - name: Prepare and inject
+      - name: Prepare and replace dylib
         run: |
-          pip3 install --quiet lief
           python3 - <<'PY'
-          import lief, glob, os, shutil, json
+          import glob, os, shutil, json
 
           os.makedirs("work", exist_ok=True)
           os.system("unzip -q game.ipa -d work")
           app = glob.glob("work/Payload/*.app")[0]
-
-          for root, dirs, files in os.walk(app):
-              for f in files:
-                  if "litvintap" in f.lower():
-                      os.remove(os.path.join(root, f))
-
           fw = os.path.join(app, "Frameworks")
-          shutil.copy("FridaGadget.dylib", os.path.join(fw, "FridaGadget.dylib"))
+          os.makedirs(fw, exist_ok=True)
 
+          # собираем один so3.js
           parts = []
           for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
               p = os.path.join("so3/scripts", name)
               if os.path.exists(p):
                   parts.append(open(p, encoding="utf-8").read())
-
           cfg = open("so3/config.json", encoding="utf-8").read()
           js = "\n;\n".join(parts)
           js += "\n;\nvar __SO3_CONFIG = " + cfg + ";\n"
           js += 'setTimeout(function(){ try { if (typeof setConfig === "function") setConfig(__SO3_CONFIG); } catch(e){} }, 1500);\n'
           open("so3.js", "w", encoding="utf-8").write(js)
 
+          # подменяем litvintap.dylib на FridaGadget, НЕ трогая бинарник Standoff2
+          lit = os.path.join(fw, "litvintap.dylib")
+          if os.path.exists(lit):
+              shutil.copy("FridaGadget.dylib", lit)
+              print("replaced litvintap.dylib")
+          else:
+              shutil.copy("FridaGadget.dylib", os.path.join(fw, "FridaGadget.dylib"))
+              print("litvintap.dylib not found, placed FridaGadget.dylib")
+
+          conf = {"interaction": {"type": "script", "path": "so3.js"}}
+
+          # конфиг и скрипт кладём и в корень .app, и в Frameworks
           for dst in [app, fw]:
               shutil.copy("so3.js", os.path.join(dst, "so3.js"))
-              conf = {"interaction": {"type": "script", "path": "so3.js"}}
-              for cname in ["FridaGadget.config", "frida-gadget.config"]:
+              for cname in ["FridaGadget.config", "frida-gadget.config", "litvintap.config"]:
                   with open(os.path.join(dst, cname), "w") as f:
                       json.dump(conf, f)
 
-          def inject(path):
-              if not os.path.isfile(path):
-                  print("no binary", path)
-                  return
-              try:
-                  fat = lief.MachO.parse(path)
-                  if fat:
-                      for b in fat:
-                          for lib in list(b.libraries):
-                              if "litvintap" in lib.name.lower():
-                                  b.remove(lib)
-                          b.add_library("@executable_path/Frameworks/FridaGadget.dylib")
-                      fat.write(path)
-                      print("injected fat", path)
-                  else:
-                      m = lief.parse(path)
-                      if m:
-                          for lib in list(m.libraries):
-                              if "litvintap" in lib.name.lower():
-                                  m.remove(lib)
-                          m.add_library("@executable_path/Frameworks/FridaGadget.dylib")
-                          m.write(path)
-                          print("injected", path)
-              except Exception as e:
-                  print("inject err", path, e)
-
-          main_bin = os.path.join(app, os.path.basename(app)[:-4])
-          inject(main_bin)
-
-          uf = os.path.join(app, "Frameworks/UnityFramework.framework/UnityFramework")
-          inject(uf)
+          # список файлов для проверки
+          print("APP FILES:", os.listdir(app))
+          print("FW FILES:", os.listdir(fw))
 
           os.system("cd work && zip -qr ../Standoff2-so3.ipa Payload")
           PY
