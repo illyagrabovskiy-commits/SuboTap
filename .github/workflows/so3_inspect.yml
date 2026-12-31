@@ -1,0 +1,28 @@
+name: Inspect so3
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone so3
+        run: |
+          git clone --depth=1 https://github.com/OPLDDDA/so3.git so3
+          find so3 -maxdepth 3 -type f | sort > so3_report.txt
+          echo "=== WORKFLOWS ===" >> so3_report.txt
+          find so3/.github -type f 2>/dev/null >> so3_report.txt || true
+          echo "=== SCRIPTS ===" >> so3_report.txt
+          find so3 -maxdepth 2 -type f \( -name "*.sh" -o -name "Makefile" -o -name "*.py" -o -name "README*" \) >> so3_report.txt
+          echo "=== README ===" >> so3_report.txt
+          cat so3/README.md 2>/dev/null | head -100 >> so3_report.txt || true
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: so3-report
+          path: so3_report.txt
