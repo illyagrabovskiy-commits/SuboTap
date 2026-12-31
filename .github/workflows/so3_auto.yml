@@ -15,11 +15,24 @@ jobs:
 
       - name: Download Standoff IPA and FridaGadget
         run: |
-          curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
-          URL=$(curl -s https://api.github.com/repos/frida/frida/releases/tags/16.2.2 | grep browser_download_url | grep -i gadget | grep -i ios | grep -i arm64 | grep -o 'https://[^"]*' | head -1)
+          curl -fL "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
+
+          URL=""
+          for V in 16.2.2 16.4.4 16.5.6; do
+            URL=$(curl -s "https://api.github.com/repos/frida/frida/releases/tags/$V" \
+              | grep browser_download_url \
+              | grep -i "frida-gadget" \
+              | grep -i "ios" \
+              | grep -o 'https://[^"]*' | head -1)
+            if [ -n "$URL" ]; then
+              echo "FRIDA_VERSION=$V"
+              break
+            fi
+          done
           echo "GADGET=$URL"
-          curl -L "$URL" -o gadget.gz
-          gunzip -f gadget.gz
+          test -n "$URL"
+          curl -fL "$URL" -o gadget.gz
+          gzip -d gadget.gz
           mv gadget FridaGadget.dylib
 
       - name: Prepare and inject
@@ -32,31 +45,40 @@ jobs:
           os.system("unzip -q game.ipa -d work")
           app = glob.glob("work/Payload/*.app")[0]
 
+          # убираем платный litvintap
           for root, dirs, files in os.walk(app):
               for f in files:
                   if "litvintap" in f.lower():
                       os.remove(os.path.join(root, f))
 
-          shutil.copy("FridaGadget.dylib", os.path.join(app, "Frameworks/FridaGadget.dylib"))
+          # кладём gadget
+          fw = os.path.join(app, "Frameworks")
+          shutil.copy("FridaGadget.dylib", os.path.join(fw, "FridaGadget.dylib"))
 
+          # собираем один so3.js
           parts = []
           for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
               p = os.path.join("so3/scripts", name)
               if os.path.exists(p):
                   parts.append(open(p, encoding="utf-8").read())
+
           cfg = open("so3/config.json", encoding="utf-8").read()
           js = "\n;\n".join(parts)
           js += "\n;\nvar __SO3_CONFIG = " + cfg + ";\n"
           js += 'setTimeout(function(){ try { if (typeof setConfig === "function") setConfig(__SO3_CONFIG); } catch(e){} }, 1500);\n'
           open("so3.js", "w", encoding="utf-8").write(js)
 
-          for dst in [app, os.path.join(app, "Frameworks")]:
+          # конфиг и скрипт рядом с dylib и в корне app
+          for dst in [app, fw]:
               shutil.copy("so3.js", os.path.join(dst, "so3.js"))
-              with open(os.path.join(dst, "FridaGadget.config"), "w") as f:
-                  json.dump({"interaction": {"type": "script", "path": "@executable_path/so3.js"}}, f)
+              conf = {"interaction": {"type": "script", "path": "so3.js"}}
+              for cname in ["FridaGadget.config", "frida-gadget.config"]:
+                  with open(os.path.join(dst, cname), "w") as f:
+                      json.dump(conf, f)
 
           def inject(path):
               if not os.path.isfile(path):
+                  print("no binary", path)
                   return
               try:
                   fat = lief.MachO.parse(path)
@@ -67,6 +89,7 @@ jobs:
                                   b.remove(lib)
                           b.add_library("@executable_path/Frameworks/FridaGadget.dylib")
                       fat.write(path)
+                      print("injected fat", path)
                   else:
                       m = lief.parse(path)
                       if m:
@@ -75,11 +98,13 @@ jobs:
                                   m.remove(lib)
                           m.add_library("@executable_path/Frameworks/FridaGadget.dylib")
                           m.write(path)
+                          print("injected", path)
               except Exception as e:
                   print("inject err", path, e)
 
           main_bin = os.path.join(app, os.path.basename(app)[:-4])
           inject(main_bin)
+
           uf = os.path.join(app, "Frameworks/UnityFramework.framework/UnityFramework")
           inject(uf)
 
