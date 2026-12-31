@@ -15,17 +15,8 @@ jobs:
 
       - name: Download Standoff IPA and FridaGadget
         run: |
-          UA="Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
-          OK=0
-          for U in \
-            "https://pixeldrain.com/api/file/8DMmmZE7?download" \
-            "https://pixeldrain.com/api/file/8DMmmZE7"; do
-            if curl -fL --retry 3 --retry-delay 2 -A "$UA" "$U" -o game.ipa; then
-              OK=1
-              break
-            fi
-          done
-          test "$OK" = "1"
+          pip3 install --quiet gdown
+          gdown --id 1RFaPFdYYLPf4Xi8G2TdoxrR85v2Nl5J2 -O game.ipa
           test -s game.ipa
           ls -lh game.ipa
 
