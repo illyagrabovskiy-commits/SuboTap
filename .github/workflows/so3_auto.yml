@@ -20,23 +20,11 @@ jobs:
           test -s game.ipa
           ls -lh game.ipa
 
-          URL=""
-          for V in 16.2.2 16.4.4 16.5.6; do
-            URL=$(curl -s "https://api.github.com/repos/frida/frida/releases/tags/$V" \
-              | grep browser_download_url \
-              | grep -i "frida-gadget" \
-              | grep -i "ios" \
-              | grep -o 'https://[^"]*' | head -1)
-            if [ -n "$URL" ]; then
-              echo "FRIDA_VERSION=$V"
-              break
-            fi
-          done
-          echo "GADGET=$URL"
-          test -n "$URL"
-          curl -fL "$URL" -o gadget.gz
+          # Прямая ссылка на FridaGadget 16.2.2 для iOS (universal)
+          curl -fL "https://github.com/frida/frida/releases/download/16.2.2/frida-gadget-16.2.2-ios-universal.dylib.gz" -o gadget.gz
           gzip -d gadget.gz
           mv gadget FridaGadget.dylib
+          ls -lh FridaGadget.dylib
 
       - name: Prepare and inject
         run: |
