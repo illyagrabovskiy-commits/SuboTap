@@ -16,7 +16,7 @@ jobs:
       - name: Download Standoff IPA and FridaGadget
         run: |
           pip3 install --quiet gdown
-          gdown --id 1RFaPFdYYLPf4Xi8G2TdoxrR85v2Nl5J2 -O game.ipa
+          gdown "https://drive.google.com/uc?id=1RFaPFdYYLPf4Xi8G2TdoxrR85v2Nl5J2" -O game.ipa
           test -s game.ipa
           ls -lh game.ipa
 
