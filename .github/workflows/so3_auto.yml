@@ -6,87 +6,85 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Clone so3
         run: git clone --depth=1 https://github.com/OPLDDDA/so3.git so3
 
-      - name: Download Standoff IPA
-        run: curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
-
-      - name: Prepare clean IPA and so3.js
+      - name: Download Standoff IPA and FridaGadget
         run: |
-          pip3 install --quiet --break-system-packages lief
+          curl -L "https://pixeldrain.com/api/file/8DMmmZE7?download" -o game.ipa
+          curl -L "https://github.com/frida/frida/releases/download/16.2.2/frida-gadget-16.2.2-ios-arm64.dylib.gz" -o gadget.gz
+          gunzip -f gadget.gz
+          mv gadget FridaGadget.dylib
+
+      - name: Prepare and inject
+        run: |
+          pip3 install --quiet lief
           python3 - <<'PY'
-          import lief, glob, os
+          import lief, glob, os, shutil, json
+
           os.makedirs("work", exist_ok=True)
           os.system("unzip -q game.ipa -d work")
           app = glob.glob("work/Payload/*.app")[0]
 
+          # удаляем платный litvintap
           for root, dirs, files in os.walk(app):
               for f in files:
                   if "litvintap" in f.lower():
                       os.remove(os.path.join(root, f))
 
-          binary = os.path.join(app, os.path.basename(app)[:-4])
+          shutil.copy("FridaGadget.dylib", os.path.join(app, "Frameworks/FridaGadget.dylib"))
 
-          def strip(p):
-              try:
-                  fat = lief.MachO.parse(p)
-                  if fat:
-                      for b in fat:
-                          for lib in list(b.libraries):
-                              if "litvintap" in lib.name.lower():
-                                  b.remove(lib)
-                      fat.write(p)
-                  else:
-                      m = lief.parse(p)
-                      if m:
-                          for lib in list(m.libraries):
-                              if "litvintap" in lib.name.lower():
-                                  m.remove(lib)
-                          m.write(p)
-              except Exception as e:
-                  print("strip err", p, e)
-
-          strip(binary)
-          for f in glob.glob(app + "/Frameworks/*.framework/*"):
-              if os.path.isfile(f):
-                  strip(f)
-
-          os.system("cd work && zip -qr ../clean.ipa Payload")
-
+          # собираем so3.js
           parts = []
           for name in ["lib.js", "overlay.js", "esp.js", "aimbot.js", "main.js"]:
               p = os.path.join("so3/scripts", name)
               if os.path.exists(p):
                   parts.append(open(p, encoding="utf-8").read())
-
           cfg = open("so3/config.json", encoding="utf-8").read()
           js = "\n;\n".join(parts)
           js += "\n;\nvar __SO3_CONFIG = " + cfg + ";\n"
           js += 'setTimeout(function(){ try { if (typeof setConfig === "function") setConfig(__SO3_CONFIG); } catch(e){} }, 1500);\n'
           open("so3.js", "w", encoding="utf-8").write(js)
-          PY
 
-      - name: Inject FridaGadget
-        run: |
-          cd so3
-          bash tools/package-gadget.sh ../clean.ipa 16.2.2
-          cd ..
-          OUT=$(find . -maxdepth 3 -name "*.ipa" -not -name "game.ipa" -not -name "clean.ipa" | head -1)
-          echo "OUT=$OUT"
-          rm -rf final && mkdir final
-          unzip -q "$OUT" -d final
-          APP=$(find final/Payload -maxdepth 1 -name "*.app" -type d | head -1)
-          cp so3.js "$APP/so3.js"
-          cp so3.js "$APP/Frameworks/so3.js"
-          printf '%s' '{"interaction":{"type":"script","path":"@executable_path/so3.js"}}' > "$APP/Frameworks/FridaGadget.config"
-          printf '%s' '{"interaction":{"type":"script","path":"@executable_path/so3.js"}}' > "$APP/FridaGadget.config"
-          printf '%s' '{"interaction":{"type":"script","path":"@executable_path/so3.js"}}' > "$APP/Standoff2.config"
-          (cd final && zip -qr ../Standoff2-so3.ipa Payload)
+          for dst in [app, os.path.join(app, "Frameworks")]:
+              shutil.copy("so3.js", os.path.join(dst, "so3.js"))
+              with open(os.path.join(dst, "FridaGadget.config"), "w") as f:
+                  json.dump({"interaction": {"type": "script", "path": "@executable_path/so3.js"}}, f)
+
+          def inject(path):
+              if not os.path.isfile(path):
+                  return
+              try:
+                  fat = lief.MachO.parse(path)
+                  if fat:
+                      for b in fat:
+                          for lib in list(b.libraries):
+                              if "litvintap" in lib.name.lower():
+                                  b.remove(lib)
+                          b.add_library("@executable_path/Frameworks/FridaGadget.dylib")
+                      fat.write(path)
+                  else:
+                      m = lief.parse(path)
+                      if m:
+                          for lib in list(m.libraries):
+                              if "litvintap" in lib.name.lower():
+                                  m.remove(lib)
+                          m.add_library("@executable_path/Frameworks/FridaGadget.dylib")
+                          m.write(path)
+              except Exception as e:
+                  print("inject err", path, e)
+
+          main_bin = os.path.join(app, os.path.basename(app)[:-4])
+          inject(main_bin)
+          uf = os.path.join(app, "Frameworks/UnityFramework.framework/UnityFramework")
+          inject(uf)
+
+          os.system("cd work && zip -qr ../Standoff2-so3.ipa Payload")
+          PY
 
       - name: Upload
         uses: actions/upload-artifact@v4
