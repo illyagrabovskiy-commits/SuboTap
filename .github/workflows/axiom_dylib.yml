@@ -1,0 +1,44 @@
+name: Inspect AXI0M.dylib
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download IPA
+        run: |
+          pip3 install --quiet gdown
+          gdown "https://drive.google.com/uc?export=download&id=1HJ04kIhxoCnEJgBp9H_jXhwsIsXNdrr5" -O axiom.ipa
+          ls -lh axiom.ipa
+
+      - name: Extract and analyze AXI0M.dylib
+        run: |
+          mkdir -p out
+          unzip -q axiom.ipa -d out
+          DYLIB="out/Payload/Standoff2.app/Frameworks/AXI0M.dylib"
+          ls -lh "$DYLIB"
+          pip3 install --quiet lief
+          {
+            echo "=== SIZE ==="
+            ls -lh "$DYLIB"
+            echo "=== LINKED LIBS ==="
+            python3 -c "import lief; b=lief.parse('$DYLIB'); print('\n'.join(l.name for l in b.libraries)) if b else print('parse failed')"
+            echo "=== EXPORTED SYMBOLS ==="
+            nm -gU "$DYLIB" 2>/dev/null | head -200 || true
+            echo "=== SUSPICIOUS STRINGS ==="
+            strings -a -n 4 "$DYLIB" | grep -iE "ptrace|sysctl|dyld|jailbreak|frida|substrate|ellekit|bypass|anti|http|ws://|key|licen|token|udid|hwid|device|menu|esp|aim|standoff|axle" | head -300
+            echo "=== FIRST 200 STRINGS ==="
+            strings -a -n 4 "$DYLIB" | head -200
+          } > dylib_report.txt 2>&1
+          ls -lh dylib_report.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: axiom-dylib-report
+          path: dylib_report.txt
