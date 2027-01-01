@@ -1,0 +1,56 @@
+name: Rebrand Axiom to SuboTap
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  rebrand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download IPA
+        run: |
+          pip3 install --quiet gdown
+          gdown "https://drive.google.com/uc?export=download&id=1HJ04kIhxoCnEJgBp9H_jXhwsIsXNdrr5" -O axiom.ipa
+          ls -lh axiom.ipa
+
+      - name: Patch brand strings safely
+        run: |
+          python3 - <<'PY'
+          import zipfile
+
+          zin = zipfile.ZipFile("axiom.ipa", "r")
+          zout = zipfile.ZipFile("SuboTap.ipa", "w", zipfile.ZIP_DEFLATED)
+
+          target = "Payload/Standoff2.app/Frameworks/AXI0M.dylib"
+          replaced = 0
+
+          pairs = [
+              (b"Axiom Icons",  b"SuboTap UI!"),
+              (b"axiom/chams/", b"subot/chams/"),
+          ]
+
+          for item in zin.infolist():
+              data = zin.read(item.filename)
+              if item.filename == target:
+                  for old, new in pairs:
+                      assert len(old) == len(new), (old, new)
+                      n = data.count(old)
+                      if n:
+                          print(f"replace {old} -> {new}: {n}")
+                          data = data.replace(old, new)
+                          replaced += n
+              zout.writestr(item, data)
+
+          zout.close()
+          zin.close()
+          print("TOTAL REPLACED:", replaced)
+          PY
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuboTap-ipa
+          path: SuboTap.ipa
