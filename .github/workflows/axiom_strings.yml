@@ -1,0 +1,37 @@
+name: Axiom Strings
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  strings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download IPA
+        run: |
+          pip3 install --quiet gdown
+          gdown "https://drive.google.com/uc?export=download&id=1HJ04kIhxoCnEJgBp9H_jXhwsIsXNdrr5" -O axiom.ipa
+
+      - name: Dump brand strings
+        run: |
+          mkdir -p out
+          unzip -q axiom.ipa -d out
+          DYLIB="out/Payload/Standoff2.app/Frameworks/AXI0M.dylib"
+          {
+            echo "=== BRAND-RELATED STRINGS ==="
+            strings -a -n 3 "$DYLIB" | grep -iE "axiom|axi0m|axi|free|internal|license|key" | sort -u | head -300
+            echo "=== FILES WITH AXIOM IN NAME ==="
+            find out -iname "*axiom*" -o -iname "*axi*"
+            echo "=== PLIST / CONFIG FILES ==="
+            find out/Payload/Standoff2.app -maxdepth 3 -type f \( -name "*.plist" -o -name "*.json" -o -name "*.config" -o -name "*.conf" \) | head -100
+          } > brand_report.txt 2>&1
+          ls -lh brand_report.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: axiom-brand-report
+          path: brand_report.txt
