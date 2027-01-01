@@ -1,0 +1,40 @@
+name: Inspect Axiom IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download IPA
+        run: |
+          pip3 install --quiet gdown
+          gdown "https://drive.google.com/uc?export=download&id=1HJ04kIhxoCnEJgBp9H_jXhwsIsXNdrr5" -O axiom.ipa
+          ls -lh axiom.ipa
+
+      - name: Unpack and inspect
+        run: |
+          mkdir -p out
+          unzip -q axiom.ipa -d out
+          {
+            echo "=== TREE (max 4) ==="
+            find out/Payload -maxdepth 4 -type f | sort | head -300
+            echo "=== DYLIB / FRAMEWORK BINARIES ==="
+            find out/Payload -type f \( -name "*.dylib" -o -path "*.framework/*" \) -exec ls -lh {} \;
+            echo "=== MAIN BINARY LIBS ==="
+            for f in $(find out/Payload -type f -perm -111 -maxdepth 4); do
+              echo "----- $f"
+              strings -a "$f" | grep -iE "Axiom|frida|substrate|ellekit|jailbreak|ptrace|sysctl|bypass|anti|http|ws://|license|key" | head -100
+            done
+          } > report.txt 2>&1
+          ls -lh report.txt
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: axiom-report
+          path: report.txt
